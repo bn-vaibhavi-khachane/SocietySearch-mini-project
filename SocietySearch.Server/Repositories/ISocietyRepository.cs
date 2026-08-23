@@ -4,7 +4,10 @@ namespace SocietySearch.Server.Repositories
 {
     public interface ISocietyRepository
     {
-        Task<List<Society>> GetSocietiesAsync(string? name = null, string? address = null);
+        Task<List<Society>> GetSocietiesAsync(
+            string? name = null,
+            string? address = null,
+            string? managerId = null);
         Task<Society?> GetSocietyByIdAsync(Guid id);
         Task<bool> SocietyExistsAsync(string name, string address, Guid? excludedSocietyId = null);
         Task<Society> CreateSocietyAsync(Society society);

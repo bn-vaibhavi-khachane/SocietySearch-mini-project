@@ -9,10 +9,17 @@ function App() {
     const [isManager, setIsManager] = useState(() => Boolean(localStorage.getItem('authToken')));
     const [homeKey, setHomeKey] = useState(0);
     const [sessionKey, setSessionKey] = useState(0);
+    const [searchTerm, setSearchTerm] = useState('');
 
     const handleLogoClick = () => {
         setIsSocietyDetails(false);
         setHomeKey((currentKey) => currentKey + 1);
+    };
+
+    const handleManagerLogin = () => {
+        setIsManager(true);
+        setSearchTerm('');
+        setSessionKey((currentKey) => currentKey + 1);
     };
     
     return (
@@ -21,7 +28,7 @@ function App() {
                 key={`header-${sessionKey}`}
                 hideSearch={isSocietyDetails}
                 isManager={isManager}
-                onManagerLogin={() => setIsManager(true)}
+                onManagerLogin={handleManagerLogin}
                 onLogout={() => {
                     localStorage.removeItem('authToken');
                     localStorage.removeItem('managerInfo');
@@ -29,11 +36,14 @@ function App() {
                     setSessionKey((currentKey) => currentKey + 1);
                 }}
                 onLogoClick={handleLogoClick}
+                searchTerm={searchTerm}
+                onSearchChange={setSearchTerm}
             />
             <SocietyGrid
                 key={`${homeKey}-${sessionKey}`}
                 onDetailsViewChange={setIsSocietyDetails}
                 isManager={isManager}
+                searchTerm={searchTerm}
             />
         </>
     );

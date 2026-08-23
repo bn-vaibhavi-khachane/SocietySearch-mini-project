@@ -7,29 +7,29 @@ import InfoIcon from "@mui/icons-material/Info";
 import EditIcon from '@mui/icons-material/Edit';
 import DeleteIcon from '@mui/icons-material/Delete';
 import AddIcon from '@mui/icons-material/Add';
-import Radio from "@mui/material/Radio";
-import FormControlLabel from "@mui/material/FormControlLabel";
 import Button from "@mui/material/Button";
 import Snackbar from "@mui/material/Snackbar";
 import Alert from "@mui/material/Alert";
 import CircularProgress from "@mui/material/CircularProgress";
+import Dialog from "@mui/material/Dialog";
+import DialogActions from "@mui/material/DialogActions";
+import DialogContent from "@mui/material/DialogContent";
+import DialogContentText from "@mui/material/DialogContentText";
+import DialogTitle from "@mui/material/DialogTitle";
 import React from "react";
-import { RadioGroup } from "@mui/material";
 import AddSociety from "./AddSociety";
 import EditSociety from "./EditSociety";
 import SocietyDetails from "./SocietyDetails";
-import { getAllSocieties } from "../api/societyApi";
+import { ApiError } from "../api/httpClient";
+import { deleteSociety, getAllSocieties } from "../api/societyApi";
 
 const placeholderImage = "https://placehold.co/400x300?text=Society";
 
 function mapSocietyDtoToItem(society) {
     return {
         id: society.id,
-        img: society.societyImageUrl || placeholderImage,
         imageUrl: society.societyImageUrl,
-        title: society.name,
         name: society.name,
-        author: society.address,
         address: society.address,
         summary: society.summary,
         establishmentYear: society.establishmentYear,
@@ -37,11 +37,12 @@ function mapSocietyDtoToItem(society) {
     };
 }
 
-export default function SocietyGrid({ onDetailsViewChange, isManager = false }) {
+export default function SocietyGrid({ onDetailsViewChange, isManager = false, searchTerm = '' }) {
     const [addSocietyOpen, setAddSocietyOpen] = React.useState(false);
-    const [editSocietyOpen, setEditSocietyOpen] = React.useState(false);
     const [selectedSociety, setSelectedSociety] = React.useState(null);
     const [detailsSociety, setDetailsSociety] = React.useState(null);
+    const [societyBeingDeleted, setSocietyBeingDeleted] = React.useState(null);
+    const [deleting, setDeleting] = React.useState(false);
     const [addSocietySuccess, setAddSocietySuccess] = React.useState(false);
     const [societies, setSocieties] = React.useState([]);
     const [loading, setLoading] = React.useState(true);
@@ -56,7 +57,19 @@ export default function SocietyGrid({ onDetailsViewChange, isManager = false }) 
             setLoading(true);
             setError(null);
             try {
-                const societyList = await getAllSocieties();
+                const searchValue = searchTerm.trim();
+                const societyList = searchValue
+                    ? await Promise.all([
+                        getAllSocieties({ name: searchValue }),
+                        getAllSocieties({ address: searchValue }),
+                    ]).then(([nameMatches, addressMatches]) => {
+                        const matchesById = new Map();
+                        [...nameMatches, ...addressMatches].forEach((society) => {
+                            matchesById.set(society.id, society);
+                        });
+                        return Array.from(matchesById.values());
+                    })
+                    : await getAllSocieties();
                 if (!cancelled) {
                     setSocieties(Array.isArray(societyList) ? societyList.map(mapSocietyDtoToItem) : []);
                 }
@@ -76,7 +89,7 @@ export default function SocietyGrid({ onDetailsViewChange, isManager = false }) 
         return () => {
             cancelled = true;
         };
-    }, [refreshToken]);
+    }, [refreshToken, searchTerm]);
 
     const handleSocietyAdded = () => {
         setAddSocietySuccess(true);
@@ -85,7 +98,13 @@ export default function SocietyGrid({ onDetailsViewChange, isManager = false }) 
 
     const handleEditClick = (society) => {
         setSelectedSociety(society);
-        setEditSocietyOpen(true);
+        onDetailsViewChange?.(true);
+    };
+
+    const hideSocietyEdit = () => {
+        setSelectedSociety(null);
+        onDetailsViewChange?.(false);
+        setRefreshToken((token) => token + 1);
     };
 
     const showSocietyDetails = (society) => {
@@ -97,6 +116,29 @@ export default function SocietyGrid({ onDetailsViewChange, isManager = false }) 
         setDetailsSociety(null);
         onDetailsViewChange?.(false);
     };
+
+    const handleConfirmDelete = async () => {
+        setDeleting(true);
+        try {
+            await deleteSociety(societyBeingDeleted.id);
+            setSocietyBeingDeleted(null);
+            setRefreshToken((token) => token + 1);
+            setAddSocietySuccess(true);
+        } catch (err) {
+            setError(err instanceof ApiError ? err.message : "Unable to delete society. Please try again.");
+        } finally {
+            setDeleting(false);
+        }
+    };
+
+    if (selectedSociety) {
+        return (
+            <EditSociety
+                society={selectedSociety}
+                onBack={hideSocietyEdit}
+            />
+        );
+    }
 
     if (detailsSociety) {
         return (
@@ -124,31 +166,12 @@ export default function SocietyGrid({ onDetailsViewChange, isManager = false }) 
                     gap: "50px",
                 }}
             >
-                Unit Availability:
-                <RadioGroup
-                    row
-                    aria-label="units"
-                    name="row-radio-buttons-group"
-                    defaultValue="available"
-                    sx={{ display: "flex", flexDirection: "row", gap: "20px", alignItems: "center" }}
-                >
-                    <FormControlLabel 
-                        value="available" 
-                        control={<Radio color="success" />} 
-                        label="Available" 
-                    />
-                    <FormControlLabel 
-                        value="not_available" 
-                        control={<Radio color="error" />} 
-                        label="Occupied" 
-                    />
-                </RadioGroup>
                 {isManager && (
                     <Button 
                         variant="contained" 
                         color="primary" 
                         startIcon={<AddIcon />}
-                        sx={{ marginLeft: "875px" }}
+                        sx={{ left:"100em" }}
                         onClick={() => setAddSocietyOpen(true)}
                     >
                         Add Society
@@ -171,35 +194,59 @@ export default function SocietyGrid({ onDetailsViewChange, isManager = false }) 
             {!loading && !error && (
             <ImageList
                 style={{ marginTop: "15px" }}
+                rowHeight={500}
                 sx={{ width: "100%", height: "100vh" }}
             >
                 {societies.map((item) => (
-                    <ImageListItem key={item.id ?? item.img}>
+                    <ImageListItem key={item.id ?? item.imageUrl}>
                         <img
-                            srcSet={`${item.img}?w=248&fit=crop&auto=format&dpr=2 2x`}
-                            src={`${item.img}?w=248&fit=crop&auto=format`}
-                            alt={item.title}
+                            src={item.imageUrl || placeholderImage}
+                            alt={item.name}
                             loading="lazy"
+                            style={{ width: "100%", height: "100%", objectFit: "cover" }}
                         />
                         <ImageListItemBar
                             sx={{
-                                height:"200px",
+                                height:"135px",
                                 textAlign:"left",
+                                "& .MuiImageListItemBar-title": {
+                                    fontSize: "1.125rem",
+                                    fontWeight: 600,
+                                },
                             }}
-                            title={item.title}
-                            subtitle={item.author}
+                            title={item.name}
+                            subtitle={(
+                                <>
+                                    <span
+                                        style={{
+                                            display: "-webkit-box",
+                                            WebkitBoxOrient: "vertical",
+                                            WebkitLineClamp: 2,
+                                            overflow: "hidden",
+                                            fontSize: "0.95rem",
+                                            lineHeight: 1.35,
+                                        }}
+                                    >
+                                        {item.summary || "No summary available."}
+                                    </span>
+                                    <span style={{ display: "block", marginTop: "4px", fontSize: "0.875rem" }}>
+                                        {item.address}
+                                    </span>
+                                </>
+                            )}
                             actionIcon={
                                 <div style={{ display: "flex", gap: "5px" }}>
                                     {isManager && (
                                         <>
                                             <IconButton
-                                                aria-label={`delete ${item.title}`}
+                                                aria-label={`delete ${item.name}`}
                                                 color="error"
+                                                onClick={() => setSocietyBeingDeleted(item)}
                                             >
                                                 <DeleteIcon sx={{ fontSize: "35px" }} />
                                             </IconButton>
                                             <IconButton
-                                                aria-label={`edit ${item.title}`}
+                                                aria-label={`edit ${item.name}`}
                                                 color="primary"
                                                 onClick={() => handleEditClick(item)}
                                             >
@@ -210,7 +257,7 @@ export default function SocietyGrid({ onDetailsViewChange, isManager = false }) 
                                     <IconButton
                                         // sx={{ color: "rgba(255, 255, 255, 0.54)" }}
                                         color="secondary"
-                                        aria-label={`info about ${item.title}`}
+                                        aria-label={`info about ${item.name}`}
                                         onClick={() => showSocietyDetails(item)}
                                     >
                                         <InfoIcon sx={{ fontSize: "35px" }} />
@@ -228,19 +275,31 @@ export default function SocietyGrid({ onDetailsViewChange, isManager = false }) 
                 onClose={() => setAddSocietyOpen(false)}
                 onAdd={handleSocietyAdded}
             />
-            <EditSociety
-                key={selectedSociety?.img ?? "edit-society"}
-                open={editSocietyOpen}
-                onClose={() => setEditSocietyOpen(false)}
-                initialSociety={selectedSociety}
-                onSave={() => setEditSocietyOpen(false)}
-            />
             <Snackbar
                 open={addSocietySuccess}
                 autoHideDuration={4000}
                 onClose={() => setAddSocietySuccess(false)}
-                message="Society added successfully."
+                message="Society saved successfully."
             />
+            <Dialog
+                open={Boolean(societyBeingDeleted)}
+                onClose={() => !deleting && setSocietyBeingDeleted(null)}
+            >
+                <DialogTitle>Delete Society</DialogTitle>
+                <DialogContent>
+                    <DialogContentText>
+                        {`Are you sure you want to delete "${societyBeingDeleted?.name ?? ''}" and all of its units? This action cannot be undone.`}
+                    </DialogContentText>
+                </DialogContent>
+                <DialogActions>
+                    <Button onClick={() => setSocietyBeingDeleted(null)} disabled={deleting}>
+                        Cancel
+                    </Button>
+                    <Button onClick={handleConfirmDelete} color="error" variant="contained" disabled={deleting}>
+                        {deleting ? "Deleting..." : "Delete"}
+                    </Button>
+                </DialogActions>
+            </Dialog>
         </React.Fragment>
     );
 }

@@ -1,6 +1,7 @@
 ﻿using AutoMapper;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Routing;
 using SocietySearch.Server.Model.DTO;
@@ -16,15 +17,18 @@ namespace SocietySearch.Server.Controllers
         private readonly IMapper _mapper;
         private readonly ISocietyRepository _societyRepository;
         private readonly IAmenitiesRepository _amenitiesRepository;
+        private readonly UserManager<Manager> _userManager;
 
         public SocietyController(
             IMapper mapper,
             ISocietyRepository societyRepository,
-            IAmenitiesRepository amenitiesRepository)
+            IAmenitiesRepository amenitiesRepository,
+            UserManager<Manager> userManager)
         {
             this._mapper = mapper;
             this._societyRepository = societyRepository;
             this._amenitiesRepository = amenitiesRepository;
+            this._userManager = userManager;
         }
 
         [HttpGet]
@@ -32,7 +36,10 @@ namespace SocietySearch.Server.Controllers
             [FromQuery] string? name = null,
             [FromQuery] string? address = null)
         {
-            var societyDomain = await _societyRepository.GetSocietiesAsync(name, address);
+            var managerId = User.Identity?.IsAuthenticated == true
+                ? User.FindFirstValue(ClaimTypes.NameIdentifier)
+                : null;
+            var societyDomain = await _societyRepository.GetSocietiesAsync(name, address, managerId);
             return Ok(_mapper.Map<List<SocietyDto>>(societyDomain));
         }
 
@@ -48,7 +55,15 @@ namespace SocietySearch.Server.Controllers
                 });
             }
 
-            return Ok(_mapper.Map<SocietyDto>(societyDomain));
+            var manager = string.IsNullOrWhiteSpace(societyDomain.ManagerId)
+                ? null
+                : await _userManager.FindByIdAsync(societyDomain.ManagerId);
+            var societyDetails = _mapper.Map<SocietyDetailsDto>(societyDomain);
+            societyDetails.ManagerName = manager?.Name;
+            societyDetails.ManagerEmail = manager?.Email;
+            societyDetails.ManagerContactNumber = manager?.PhoneNumber;
+
+            return Ok(societyDetails);
         }
 
         [HttpPost]

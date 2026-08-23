@@ -13,9 +13,17 @@ namespace NZWalks.API.Repositories
             this._dbContext = dbContext;
         }
 
-        public async Task<List<Society>> GetSocietiesAsync(string? name = null, string? address = null)
+        public async Task<List<Society>> GetSocietiesAsync(
+            string? name = null,
+            string? address = null,
+            string? managerId = null)
         {
             var query = _dbContext.Societies.AsQueryable();
+
+            if (!string.IsNullOrWhiteSpace(managerId))
+            {
+                query = query.Where(society => society.ManagerId == managerId);
+            }
 
             if (!string.IsNullOrWhiteSpace(name))
             {
@@ -62,6 +70,10 @@ namespace NZWalks.API.Repositories
 
         public async Task DeleteSocietyAsync(Society society)
         {
+            var societyUnits = await _dbContext.Units
+                .Where(unit => unit.SocietyId == society.Id)
+                .ToListAsync();
+            _dbContext.Units.RemoveRange(societyUnits);
             _dbContext.Societies.Remove(society);
             await _dbContext.SaveChangesAsync();
         }
