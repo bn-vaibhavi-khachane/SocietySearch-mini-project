@@ -1,50 +1,94 @@
 import * as React from 'react';
+import Alert from '@mui/material/Alert';
 import Button from '@mui/material/Button';
 import Dialog from '@mui/material/Dialog';
 import DialogActions from '@mui/material/DialogActions';
 import DialogContent from '@mui/material/DialogContent';
 import DialogContentText from '@mui/material/DialogContentText';
 import DialogTitle from '@mui/material/DialogTitle';
-import FormControl from '@mui/material/FormControl';
 import FormControlLabel from '@mui/material/FormControlLabel';
 import FormGroup from '@mui/material/FormGroup';
-import Checkbox from '@mui/material/Checkbox';
-import InputLabel from '@mui/material/InputLabel';
-import MenuItem from '@mui/material/MenuItem';
-import Select from '@mui/material/Select';
 import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
+import { ApiError } from '../api/httpClient';
+import { getAmenities } from '../api/amenityApi';
+import { createSociety } from '../api/societyApi';
+import Checkbox from '@mui/material/Checkbox';
 
-const amenityOptions = [
-  'Swimming Pool',
-  'Gym',
-  'Clubhouse',
-  "Children's Play Area",
-  'CCTV',
-  'Parking',
-  'Library',
-  'Turf',
-];
+const emptySociety = {
+  name: '',
+  imageUrl: '',
+  address: '',
+  summary: '',
+  managerName: '',
+  managerEmail: '',
+  managerContactNumber: '',
+  establishmentYear: '',
+  amenityIds: [],
+};
 
-const unitTypeOptions = ['1 BHK', '2 BHK', '3 BHK', '4 BHK', 'Penthouse', 'Studio'];
+const readOnlyFieldSx = {
+  '& .MuiInputBase-input.Mui-readOnly': {
+    backgroundColor: 'action.disabledBackground',
+  },
+};
+
+function getLoggedInManagerInfo() {
+  try {
+    const managerInfo = JSON.parse(localStorage.getItem('managerInfo'));
+    return {
+      managerName: managerInfo?.name ?? '',
+      managerEmail: managerInfo?.email ?? '',
+      managerContactNumber: managerInfo?.phoneNumber ?? '',
+    };
+  } catch {
+    return { managerName: '', managerEmail: '', managerContactNumber: '' };
+  }
+}
 
 export default function AddSociety({ open, onClose, onAdd }) {
-  const [society, setSociety] = React.useState({
-    name: '',
-    imageUrl: '',
-    address: '',
-    summary: '',
-    managerName: '',
-    managerEmail: '',
-    managerContactNumber: '',
-    availableUnits: '',
-    availabilityStatus: true,
-    establishmentYear: '',
-    availableUnitTypes: [],
-    amenities: [],
-  });
+  const [society, setSociety] = React.useState(emptySociety);
+  const [submitting, setSubmitting] = React.useState(false);
+  const [error, setError] = React.useState(null);
+  const [amenities, setAmenities] = React.useState([]);
+  const [loadingAmenities, setLoadingAmenities] = React.useState(false);
+  const [wasOpen, setWasOpen] = React.useState(open);
+
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) {
+      setSociety((currentSociety) => ({ ...currentSociety, ...getLoggedInManagerInfo() }));
+    }
+  }
+
+  const resetForm = () => {
+    setSociety({ ...emptySociety, ...getLoggedInManagerInfo() });
+    setError(null);
+    setSubmitting(false);
+  };
+
+  React.useEffect(() => {
+    if (!open) {
+      return;
+    }
+
+    const loadAmenities = async () => {
+      setLoadingAmenities(true);
+      try {
+        const amenityList = await getAmenities();
+        setAmenities(Array.isArray(amenityList) ? amenityList : []);
+      } catch {
+        setAmenities([]);
+      } finally {
+        setLoadingAmenities(false);
+      }
+    };
+
+    loadAmenities();
+  }, [open]);
 
   const handleClose = () => {
+    resetForm();
     onClose?.();
   };
 
@@ -53,28 +97,32 @@ export default function AddSociety({ open, onClose, onAdd }) {
     setSociety((currentSociety) => ({ ...currentSociety, [name]: value }));
   };
 
-  const handleMultiValueChange = (event) => {
-    const { name, value } = event.target;
-    setSociety((currentSociety) => ({
-      ...currentSociety,
-      [name]: typeof value === 'string' ? value.split(',') : value,
-    }));
-  };
-
   const handleAmenityChange = (event) => {
     const { value, checked } = event.target;
+
     setSociety((currentSociety) => ({
       ...currentSociety,
-      amenities: checked
-        ? [...currentSociety.amenities, value]
-        : currentSociety.amenities.filter((amenity) => amenity !== value),
+      amenityIds: checked
+        ? [...currentSociety.amenityIds, value]
+        : currentSociety.amenityIds.filter((amenityId) => amenityId !== value),
     }));
   };
 
-  const handleSubmit = (event) => {
+
+  const handleSubmit = async (event) => {
     event.preventDefault();
-    onAdd?.(society);
-    handleClose();
+    setSubmitting(true);
+    setError(null);
+    try {
+      const createdSociety = await createSociety(society);
+      onAdd?.(createdSociety);
+      handleClose();
+    } catch (err) {
+      const message = err instanceof ApiError ? err.message : 'Failed to add society. Please try again.';
+      setError(message);
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -92,6 +140,11 @@ export default function AddSociety({ open, onClose, onAdd }) {
             <DialogContentText sx={{ mb: 2 }}>
               Add the society details below.
             </DialogContentText>
+            {error && (
+              <Alert severity="error" sx={{ mb: 2 }}>
+                {error}
+              </Alert>
+            )}
             <Stack spacing={2}>
               <TextField
                 label="Society Name"
@@ -140,6 +193,8 @@ export default function AddSociety({ open, onClose, onAdd }) {
                   onChange={handleChange}
                   required
                   fullWidth
+                  slotProps={{ input: { readOnly: true } }}
+                  sx={readOnlyFieldSx}
                 />
                 <TextField
                   label="Manager Email"
@@ -149,21 +204,11 @@ export default function AddSociety({ open, onClose, onAdd }) {
                   onChange={handleChange}
                   required
                   fullWidth
+                  slotProps={{ input: { readOnly: true } }}
+                  sx={readOnlyFieldSx}
                 />
               </Stack>
-              <FormControl fullWidth required>
-                <InputLabel id="availability-status-label">Unit Availability Status</InputLabel>
-                <Select
-                  labelId="availability-status-label"
-                  name="availabilityStatus"
-                  value={society.availabilityStatus}
-                  onChange={handleChange}
-                  label="Unit Availability Status"
-                >
-                  <MenuItem value={true}>Available</MenuItem>
-                  <MenuItem value={false}>Occupied</MenuItem>
-                </Select>
-              </FormControl>
+              
               <TextField
                 label="Manager Contact Number"
                 name="managerContactNumber"
@@ -173,19 +218,10 @@ export default function AddSociety({ open, onClose, onAdd }) {
                 inputProps={{ inputMode: 'tel' }}
                 required
                 fullWidth
+                slotProps={{ input: { readOnly: true } }}
+                sx={readOnlyFieldSx}
               />
-              <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
-                <TextField
-                  label="Available Units"
-                  name="availableUnits"
-                  type="number"
-                  value={society.availableUnits}
-                  onChange={handleChange}
-                  inputProps={{ min: 0 }}
-                  required
-                  fullWidth
-                />
-              </Stack>
+              
               <TextField
                 label="Establishment Year"
                 name="establishmentYear"
@@ -196,46 +232,42 @@ export default function AddSociety({ open, onClose, onAdd }) {
                 required
                 fullWidth
               />
-              <FormControl fullWidth>
-                <InputLabel id="unit-types-label">Available Unit Types</InputLabel>
-                <Select
-                  labelId="unit-types-label"
-                  name="availableUnitTypes"
-                  multiple
-                  value={society.availableUnitTypes}
-                  onChange={handleMultiValueChange}
-                  label="Available Unit Types"
-                >
-                  {unitTypeOptions.map((unitType) => (
-                    <MenuItem key={unitType} value={unitType}>
-                      {unitType}
-                    </MenuItem>
-                  ))}
-                </Select>
-              </FormControl>
-              <FormControl component="fieldset" variant="standard">
-                <InputLabel shrink>Amenities</InputLabel>
-                <FormGroup row sx={{ pt: 2 }}>
-                  {amenityOptions.map((amenity) => (
-                    <FormControlLabel
-                      key={amenity}
-                      control={
-                        <Checkbox
-                          value={amenity}
-                          checked={society.amenities.includes(amenity)}
-                          onChange={handleAmenityChange}
-                        />
-                      }
-                      label={amenity}
-                    />
-                  ))}
+              <DialogContentText>Amenities</DialogContentText>
+              {loadingAmenities ? (
+                <DialogContentText>Loading amenities...</DialogContentText>
+              ) : amenities.length === 0 ? (
+                <DialogContentText>No amenities available.</DialogContentText>
+              ) : (
+                <FormGroup row sx={{ display: 'flex', flexWrap: 'wrap', columnGap: 2 }}>
+                  {amenities.map((amenity) => {
+                    const amenityId = amenity.id ?? amenity.Id;
+                    const amenityName = amenity.name ?? amenity.Name;
+
+                    return (
+                      <FormControlLabel
+                        key={amenityId}
+                        sx={{ mr: 0 }}
+                        control={(
+                          <Checkbox
+                            value={amenityId}
+                            checked={society.amenityIds.includes(amenityId)}
+                            onChange={handleAmenityChange}
+                          />
+                        )}
+                        label={amenityName}
+                      />
+                    );
+                  })}
                 </FormGroup>
-              </FormControl>
+              )}
+              
             </Stack>
           </DialogContent>
           <DialogActions>
-            <Button onClick={handleClose}>Cancel</Button>
-            <Button type="submit" variant="contained">Add</Button>
+            <Button onClick={handleClose} disabled={submitting}>Cancel</Button>
+            <Button type="submit" variant="contained" disabled={submitting}>
+              {submitting ? 'Adding...' : 'Add'}
+            </Button>
           </DialogActions>
         </form>
       </Dialog>

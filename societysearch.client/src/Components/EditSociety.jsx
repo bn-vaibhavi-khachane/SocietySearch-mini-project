@@ -44,16 +44,29 @@ const emptySociety = {
 	amenities: [],
 };
 
+const buildSocietyState = (initialSociety) => ({
+	...emptySociety,
+	name: initialSociety?.title ?? '',
+	imageUrl: initialSociety?.img ?? '',
+	managerName: initialSociety?.managerName ?? '',
+	managerEmail: initialSociety?.managerEmail ?? '',
+	managerContactNumber: initialSociety?.managerContactNumber ?? '',
+	...initialSociety,
+});
+
 export default function EditSociety({ open, onClose, onSave, initialSociety }) {
-	const [society, setSociety] = React.useState({
-		...emptySociety,
-		name: initialSociety?.title ?? '',
-		imageUrl: initialSociety?.img ?? '',
-		managerName: initialSociety?.managerName ?? '',
-		managerEmail: initialSociety?.managerEmail ?? '',
-		managerContactNumber: initialSociety?.managerContactNumber ?? '',
-		...initialSociety,
-	});
+	const [society, setSociety] = React.useState(buildSocietyState(initialSociety));
+
+	React.useEffect(() => {
+		if (open) {
+			setSociety(buildSocietyState(initialSociety));
+		}
+	}, [open, initialSociety]);
+
+	const handleClose = () => {
+		setSociety(buildSocietyState(initialSociety));
+		onClose?.();
+	};
 
 	const handleChange = (event) => {
 		const { name, value } = event.target;
@@ -81,13 +94,13 @@ export default function EditSociety({ open, onClose, onSave, initialSociety }) {
 	const handleSubmit = (event) => {
 		event.preventDefault();
 		onSave?.(society);
-		onClose?.();
+		handleClose();
 	};
 
 	return (
 		<Dialog
 			open={open}
-			onClose={onClose}
+			onClose={handleClose}
 			aria-labelledby="edit-society-title"
 			fullWidth
 			maxWidth="sm"
@@ -249,7 +262,7 @@ export default function EditSociety({ open, onClose, onSave, initialSociety }) {
 					</Stack>
 				</DialogContent>
 				<DialogActions>
-					<Button onClick={onClose}>Cancel</Button>
+					<Button onClick={handleClose}>Cancel</Button>
 					<Button type="submit" variant="contained">Save Changes</Button>
 				</DialogActions>
 			</form>

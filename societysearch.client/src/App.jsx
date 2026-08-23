@@ -6,8 +6,9 @@ import { useState } from 'react';
 
 function App() {
     const [isSocietyDetails, setIsSocietyDetails] = useState(false);
-    const [isManager, setIsManager] = useState(false);
+    const [isManager, setIsManager] = useState(() => Boolean(localStorage.getItem('authToken')));
     const [homeKey, setHomeKey] = useState(0);
+    const [sessionKey, setSessionKey] = useState(0);
 
     const handleLogoClick = () => {
         setIsSocietyDetails(false);
@@ -17,14 +18,20 @@ function App() {
     return (
         <>
             <HeaderAppBar
+                key={`header-${sessionKey}`}
                 hideSearch={isSocietyDetails}
                 isManager={isManager}
                 onManagerLogin={() => setIsManager(true)}
-                onLogout={() => setIsManager(false)}
+                onLogout={() => {
+                    localStorage.removeItem('authToken');
+                    localStorage.removeItem('managerInfo');
+                    setIsManager(false);
+                    setSessionKey((currentKey) => currentKey + 1);
+                }}
                 onLogoClick={handleLogoClick}
             />
             <SocietyGrid
-                key={homeKey}
+                key={`${homeKey}-${sessionKey}`}
                 onDetailsViewChange={setIsSocietyDetails}
                 isManager={isManager}
             />
