@@ -10,17 +10,78 @@ import AddIcon from '@mui/icons-material/Add';
 import Radio from "@mui/material/Radio";
 import FormControlLabel from "@mui/material/FormControlLabel";
 import Button from "@mui/material/Button";
+import Snackbar from "@mui/material/Snackbar";
+import Alert from "@mui/material/Alert";
+import CircularProgress from "@mui/material/CircularProgress";
 import React from "react";
 import { RadioGroup } from "@mui/material";
 import AddSociety from "./AddSociety";
 import EditSociety from "./EditSociety";
 import SocietyDetails from "./SocietyDetails";
+import { getAllSocieties } from "../api/societyApi";
+
+const placeholderImage = "https://placehold.co/400x300?text=Society";
+
+function mapSocietyDtoToItem(society) {
+    return {
+        id: society.id,
+        img: society.societyImageUrl || placeholderImage,
+        imageUrl: society.societyImageUrl,
+        title: society.name,
+        name: society.name,
+        author: society.address,
+        address: society.address,
+        summary: society.summary,
+        establishmentYear: society.establishmentYear,
+        amenityIds: society.amenityIds ?? [],
+    };
+}
 
 export default function SocietyGrid({ onDetailsViewChange, isManager = false }) {
     const [addSocietyOpen, setAddSocietyOpen] = React.useState(false);
     const [editSocietyOpen, setEditSocietyOpen] = React.useState(false);
     const [selectedSociety, setSelectedSociety] = React.useState(null);
     const [detailsSociety, setDetailsSociety] = React.useState(null);
+    const [addSocietySuccess, setAddSocietySuccess] = React.useState(false);
+    const [societies, setSocieties] = React.useState([]);
+    const [loading, setLoading] = React.useState(true);
+    const [error, setError] = React.useState(null);
+
+    const [refreshToken, setRefreshToken] = React.useState(0);
+
+    React.useEffect(() => {
+        let cancelled = false;
+
+        const loadSocieties = async () => {
+            setLoading(true);
+            setError(null);
+            try {
+                const societyList = await getAllSocieties();
+                if (!cancelled) {
+                    setSocieties(Array.isArray(societyList) ? societyList.map(mapSocietyDtoToItem) : []);
+                }
+            } catch {
+                if (!cancelled) {
+                    setError("Unable to load societies. Please try again later.");
+                }
+            } finally {
+                if (!cancelled) {
+                    setLoading(false);
+                }
+            }
+        };
+
+        loadSocieties();
+
+        return () => {
+            cancelled = true;
+        };
+    }, [refreshToken]);
+
+    const handleSocietyAdded = () => {
+        setAddSocietySuccess(true);
+        setRefreshToken((token) => token + 1);
+    };
 
     const handleEditClick = (society) => {
         setSelectedSociety(society);
@@ -95,12 +156,25 @@ export default function SocietyGrid({ onDetailsViewChange, isManager = false }) 
                 )}
             </ListSubheader>
 
+            {loading && (
+                <div style={{ display: "flex", justifyContent: "center", marginTop: "40px" }}>
+                    <CircularProgress />
+                </div>
+            )}
+
+            {!loading && error && (
+                <Alert severity="error" sx={{ marginTop: "20px" }}>
+                    {error}
+                </Alert>
+            )}
+
+            {!loading && !error && (
             <ImageList
                 style={{ marginTop: "15px" }}
                 sx={{ width: "100%", height: "100vh" }}
             >
-                {itemData.map((item) => (
-                    <ImageListItem key={item.img}>
+                {societies.map((item) => (
+                    <ImageListItem key={item.id ?? item.img}>
                         <img
                             srcSet={`${item.img}?w=248&fit=crop&auto=format&dpr=2 2x`}
                             src={`${item.img}?w=248&fit=crop&auto=format`}
@@ -148,9 +222,11 @@ export default function SocietyGrid({ onDetailsViewChange, isManager = false }) 
                     </ImageListItem>
                 ))}
             </ImageList>
+            )}
             <AddSociety
                 open={addSocietyOpen}
                 onClose={() => setAddSocietyOpen(false)}
+                onAdd={handleSocietyAdded}
             />
             <EditSociety
                 key={selectedSociety?.img ?? "edit-society"}
@@ -159,80 +235,13 @@ export default function SocietyGrid({ onDetailsViewChange, isManager = false }) 
                 initialSociety={selectedSociety}
                 onSave={() => setEditSocietyOpen(false)}
             />
+            <Snackbar
+                open={addSocietySuccess}
+                autoHideDuration={4000}
+                onClose={() => setAddSocietySuccess(false)}
+                message="Society added successfully."
+            />
         </React.Fragment>
     );
 }
 
-const itemData = [
-    {
-        img: "https://images.unsplash.com/photo-1551963831-b3b1ca40c98e",
-        title: "Breakfast",
-        author: "@bkristastucchio",
-        rows: 2,
-        cols: 2,
-        featured: true,
-    },
-    {
-        img: "https://images.unsplash.com/photo-1551782450-a2132b4ba21d",
-        title: "Burger",
-        author: "@rollelflex_graphy726",
-    },
-    {
-        img: "https://images.unsplash.com/photo-1522770179533-24471fcdba45",
-        title: "Camera",
-        author: "@helloimnik",
-    },
-    {
-        img: "https://images.unsplash.com/photo-1444418776041-9c7e33cc5a9c",
-        title: "Coffee",
-        author: "@nolanissac",
-        cols: 2,
-    },
-    {
-        img: "https://images.unsplash.com/photo-1533827432537-70133748f5c8",
-        title: "Hats",
-        author: "@hjrc33",
-        cols: 2,
-    },
-    {
-        img: "https://images.unsplash.com/photo-1558642452-9d2a7deb7f62",
-        title: "Honey",
-        author: "@arwinneil",
-        rows: 2,
-        cols: 2,
-        featured: true,
-    },
-    {
-        img: "https://images.unsplash.com/photo-1516802273409-68526ee1bdd6",
-        title: "Basketball",
-        author: "@tjdragotta",
-    },
-    {
-        img: "https://images.unsplash.com/photo-1518756131217-31eb79b20e8f",
-        title: "Fern",
-        author: "@katie_wasserman",
-    },
-    {
-        img: "https://images.unsplash.com/photo-1597645587822-e99fa5d45d25",
-        title: "Mushrooms",
-        author: "@silverdalex",
-        rows: 2,
-        cols: 2,
-    },
-    {
-        img: "https://images.unsplash.com/photo-1567306301408-9b74779a11af",
-        title: "Tomato basil",
-        author: "@shelleypauls",
-    },
-    {
-        img: "https://images.unsplash.com/photo-1471357674240-e1a485acb3e1",
-        title: "Sea star",
-        author: "@peterlaster",
-    },
-    {
-        img: "https://images.unsplash.com/photo-1589118949245-7d38baf380d6",
-        title: "Bike",
-        author: "@southside_customs",
-        cols: 2,
-    },
-];
