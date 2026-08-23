@@ -12,6 +12,10 @@ export function getAllSocieties(filters = {}) {
   return request(`/Society${query ? `?${query}` : ''}`);
 }
 
+export function getSocietyById(societyId) {
+  return request(`/Society/${encodeURIComponent(societyId)}`);
+}
+
 export function createSociety(society) {
   return request('/Society', {
     method: 'POST',
@@ -24,4 +28,22 @@ export function createSociety(society) {
       AmenityIds: society.amenityIds ?? [],
     },
   });
+}
+
+export function updateSociety(societyId, society) {
+  return request(`/Society/${societyId}`, {
+    method: 'PUT',
+    body: {
+      Name: society.name,
+      Address: society.address,
+      Summary: society.summary,
+      EstablishmentYear: String(society.establishmentYear ?? ''),
+      SocietyImageUrl: society.imageUrl,
+      AmenityIds: society.amenityIds ?? [],
+    },
+  });
+}
+
+export function deleteSociety(societyId) {
+  return request(`/Society/${encodeURIComponent(societyId)}`, { method: 'DELETE' });
 }

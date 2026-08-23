@@ -10,6 +10,7 @@ namespace SocietySearch.Server.Mappings
         {
             CreateMap<Amenities, AmenitiesDto>().ReverseMap();
             CreateMap<Society, SocietyDto>().ReverseMap();
+            CreateMap<Society, SocietyDetailsDto>();
             CreateMap<Society, AddSocietyRequestDto>().ReverseMap();
             CreateMap<Society, UpdateSocietyRequestDto>().ReverseMap();
             CreateMap<Amenities, AddAmenitiesDto>().ReverseMap();

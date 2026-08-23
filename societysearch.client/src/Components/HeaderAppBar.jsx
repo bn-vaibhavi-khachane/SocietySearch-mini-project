@@ -52,7 +52,7 @@ const StyledInputBase = styled(InputBase)(({ theme }) => ({
     },
 }));
 
-export default function HeaderAppBar({ hideSearch = false, isManager = false, onManagerLogin, onLogout, onLogoClick }) {
+export default function HeaderAppBar({ hideSearch = false, isManager = false, onManagerLogin, onLogout, onLogoClick, searchTerm, onSearchChange }) {
     const [loginOpen, setLoginOpen] = React.useState(false);
 
     return (
@@ -85,8 +85,10 @@ export default function HeaderAppBar({ hideSearch = false, isManager = false, on
                             <SearchIcon />
                         </SearchIconWrapper>
                         <StyledInputBase
-                            placeholder="Search…"
+                            placeholder="Search by society name or address"
                             inputProps={{ "aria-label": "search" }}
+                            value={searchTerm}
+                            onChange={(event) => onSearchChange?.(event.target.value)}
                         />
                     </Search>
                 )}
